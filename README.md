@@ -37,3 +37,12 @@ You are required to develop a RESTful API with following endpoints
 
 
     uvicorn app:app --reload
+
+
+    Learning organization is key, skippin around requirements and not finishing a step while moving to the other is messy and not good for workflow
+
+    12/11
+    Got the database to connect to my register endpoint.
+    Fixed the models and schemas
+    Added email validation, if already in table user is already registered 
+    

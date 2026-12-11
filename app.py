@@ -1,33 +1,45 @@
-from typing import Annotated
-import database
+from typing import Annotated, List
+from database import engine, Base, SessionLocal
+import models, schemas
 
+
+from sqlalchemy.orm import Session
 from fastapi import FastAPI, Depends, HTTPException
 from pydantic import BaseModel
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from jwt.exceptions import InvalidTokenError
-from pwdlib import PasswordHash
+
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
-items_db = [{"item_name": "Foo"}, {"item_name": "Bar"}, {"item_name": "Baz"}]
-
-class Item(BaseModel):
-    name:str
-    price:float
-    is_offer: bool | None = None
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 #make sure the email is unique and store the user details in the database. Make sure to hash the password before storing it in the database. Respond with a token that can be used for authentication if the registration is successful.
-@app.post("/register/{item_id}")
-def register_item(name: str, email:str, password: str):
-    return {"name": name, "email": email, "password": password}
+@app.post("/register")
+def register_item(user: schemas.UserRegister, db: Session = Depends(get_db)):
+    if db.query(models.User).filter(models.User.email == user.email).first():
+        raise HTTPException(status_code=400, detail="Email already registered")
+    new_user = models.User(
+    name=user.name,
+    email=user.email,
+    hashed_password=user.password # We'll swap this for real hashing next
+)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return {"id": new_user.id,"name": new_user.name, "email": new_user.email}
 
 
 #This will validate the given email and password, and respond with a token if the authentication is successful.
 @app.post("/login/{item_id}")
 async def login_item(email:str, password:str):
-    return {"email": email, "password": password, "token": Annotated[str, Depends(oauth2_scheme)]}
+    return {"email": email, "password": password}
 
 
 @app.get("/todos/{item_id}")
