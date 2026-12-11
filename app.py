@@ -1,3 +1,4 @@
+# Imports for API models, database access, validation, and framework dependencies.
 from typing import Annotated, List
 from database import engine, Base, SessionLocal
 import models, schemas
@@ -8,11 +9,14 @@ from fastapi import FastAPI, Depends, HTTPException
 from pydantic import BaseModel
 
 
+# Create any database tables that do not already exist.
 Base.metadata.create_all(bind=engine)
 
+# Initialize the FastAPI application.
 app = FastAPI()
 
 
+# Provide a database session to each request and close it afterward.
 def get_db():
     db = SessionLocal()
     try:
@@ -20,7 +24,8 @@ def get_db():
     finally:
         db.close()
 
-#make sure the email is unique and store the user details in the database. Make sure to hash the password before storing it in the database. Respond with a token that can be used for authentication if the registration is successful.
+# Register a new user after checking that the email is not already in use.
+# TODO: Hash the password before storing it and return an authentication token.
 @app.post("/register")
 def register_item(user: schemas.UserRegister, db: Session = Depends(get_db)):
     if db.query(models.User).filter(models.User.email == user.email).first():
@@ -36,20 +41,24 @@ def register_item(user: schemas.UserRegister, db: Session = Depends(get_db)):
     return {"id": new_user.id,"name": new_user.name, "email": new_user.email}
 
 
-#This will validate the given email and password, and respond with a token if the authentication is successful.
+# Validate the supplied credentials and return a token when authentication succeeds.
+# TODO: Replace the echo response with real credential validation and token generation.
 @app.post("/login/{item_id}")
 async def login_item(email:str, password:str):
     return {"email": email, "password": password}
 
 
+# Return a page of todo items using the requested page and limit values.
 @app.get("/todos/{item_id}")
 def read_item(page: int = 1, limit: int = 10):
     return items_db[page: page + limit]
 
+# Update a todo's title and description.
 @app.put("/todos/{item_id}")
 def update_item(title: str, description: str):
     return {"title": title, "description": description}
 
+# Delete the todo identified by the supplied item ID.
 @app.delete("/todos/{item_id}", status_code=204)
 def delete_item(item: int):
     return {}
