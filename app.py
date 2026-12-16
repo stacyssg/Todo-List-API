@@ -5,7 +5,7 @@ import models, schemas
 
 
 from sqlalchemy.orm import Session
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 
@@ -43,15 +43,38 @@ def register_item(user: schemas.UserRegister, db: Session = Depends(get_db)):
 
 # Validate the supplied credentials and return a token when authentication succeeds.
 # TODO: Replace the echo response with real credential validation and token generation.
-@app.post("/login/{item_id}")
-async def login_item(email:str, password:str):
-    return {"email": email, "password": password}
+@app.post("/login")
+async def login_item(email:str, password:str, db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.email == email).first()
 
+    if not user or user.hashed_password != password:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid email or password")
+    return {"message": "Login successful", "email": user.email}
+
+# Create a todo item
+@app.post("/todos")
+def create_item(todo: schemas.Item, db: Session = Depends(get_db)):
+    new_todo = models.Todo(
+        title = todo.title,
+        description=todo.description
+    )
+    db.add(new_todo)
+    db.commit()
+    db.refresh(new_todo)
+    # if token invalid return 401 unuthorized message
+    return {"id": new_todo.id, "title": new_todo.title, "description": new_todo.description}
 
 # Return a page of todo items using the requested page and limit values.
-@app.get("/todos/{item_id}")
-def read_item(page: int = 1, limit: int = 10):
-    return items_db[page: page + limit]
+@app.get("/todos")
+def read_item(
+    page: int = Query(1, ge=1), 
+    limit: int = Query(10, ge=1), 
+    db: Session = Depends(get_db)):
+    offset = (page - 1)* limit
+    todos = db.query(models.Todo).offset(offset).limit(limit).all()
+    return todos
 
 # Update a todo's title and description.
 @app.put("/todos/{item_id}")

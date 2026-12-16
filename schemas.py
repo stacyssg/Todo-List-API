@@ -8,9 +8,8 @@ class UserRegister(BaseModel):
     
 # Schema for reading/returning an item (output model)
 class Item(BaseModel):
-    id: int
-    name: str
-    description: str | None = None
+    title: str
+    description: str
     class Config:
         # Enable ORM mode to allow Pydantic to read data from SQLAlchemy ORM objects
         orm_mode = True # For Pydantic v1.x
