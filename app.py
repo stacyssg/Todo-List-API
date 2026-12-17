@@ -5,7 +5,7 @@ import models, schemas
 
 
 from sqlalchemy.orm import Session
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 
@@ -63,7 +63,7 @@ def create_item(todo: schemas.Item, db: Session = Depends(get_db)):
     db.add(new_todo)
     db.commit()
     db.refresh(new_todo)
-    # if token invalid return 401 unuthorized message
+    # TODO: if token invalid return 401 unuthorized message
     return {"id": new_todo.id, "title": new_todo.title, "description": new_todo.description}
 
 # Return a page of todo items using the requested page and limit values.
@@ -78,10 +78,37 @@ def read_item(
 
 # Update a todo's title and description.
 @app.put("/todos/{item_id}")
-def update_item(title: str, description: str):
-    return {"title": title, "description": description}
+def update_item(
+    item_id: int,
+    todo: schemas.Item, 
+    db: Session = Depends(get_db)):
+    # 1. Retrieve the existing todo from the database
+    db_todo = db.query(models.Todo).filter(models.Todo.id == item_id).first()
+    
+    # 2. Return a 404 error if the item doesn't exist
+    if not db_todo:
+        raise HTTPException(status_code=404, detail="Todo not found")
+    
+    # 3. Update the fields on the retrieved database object
+    db_todo.title = todo.title
+    db_todo.description = todo.description
+    
+    # 4. Save the changes and refresh the object with updated DB state
+    db.commit()
+    db.refresh(db_todo)
+    return db_todo
+
 
 # Delete the todo identified by the supplied item ID.
 @app.delete("/todos/{item_id}", status_code=204)
-def delete_item(item: int):
-    return {}
+def delete_item(
+    item_id: int, 
+    db: Session = Depends(get_db)):
+    db_todo = db.query(models.Todo).filter(models.Todo.id == item_id).first()
+
+    if not db_todo:
+            raise HTTPException(status_code=404, detail="Todo not found")
+    db.delete(db_todo)
+    db.commit()
+
+    return Response(status_code=204)
