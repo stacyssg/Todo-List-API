@@ -4,6 +4,7 @@ from database import engine, get_db
 import models, schemas, auth
 from auth import get_current_user
 
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from fastapi import FastAPI, Depends, HTTPException, Query, Response, status
 
@@ -14,6 +15,14 @@ models.Base.metadata.create_all(bind=engine)
 
 # Initialize the FastAPI application.
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], # Fine for local testing; lock this down in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Connect the auth routes to your main app
 app.include_router(auth.router)

@@ -1,11 +1,144 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MainPage</title>
+  <meta charset="UTF-8">
+  <title>Todo-List-API Tester</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 32px auto; padding: 0 16px; }
+    section { margin-bottom: 24px; padding: 14px; border: 1px solid #ddd; border-radius: 6px; }
+    form { display: flex; flex-direction: column; gap: 8px; }
+    input, button { padding: 8px; font-size: 14px; }
+    pre { background: #f4f4f4; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 12px; }
+    ul { padding-left: 18px; }
+  </style>
 </head>
 <body>
-    <h1>TODO LIST</h1>
+  <h2>Todo-List-API Tester</h2>
+  <p id="auth-status"><strong>Status:</strong> Not logged in</p>
+
+  <section>
+    <h3>1. Register</h3>
+    <form id="register-form">
+      <input type="text" id="reg-name" placeholder="Name" required />
+      <input type="email" id="reg-email" placeholder="Email" required />
+      <input type="password" id="reg-password" placeholder="Password" required />
+      <button type="submit">Register</button>
+    </form>
+  </section>
+
+  <section>
+    <h3>2. Login</h3>
+    <form id="login-form">
+      <input type="email" id="login-email" placeholder="Email" required />
+      <input type="password" id="login-password" placeholder="Password" required />
+      <button type="submit">Login & Get Token</button>
+    </form>
+  </section>
+
+  <section>
+    <h3>3. Todos (Requires Token)</h3>
+    <form id="todo-form">
+      <input type="text" id="todo-title" placeholder="Todo title" required />
+      <input type="text" id="todo-desc" placeholder="Description" />
+      <button type="submit">Create Todo</button>
+    </form>
+    <button id="load-todos" style="margin-top: 10px; width: 100%;">Load My Todos</button>
+    <ul id="todo-list"></ul>
+  </section>
+
+  <h3>Last Response</h3>
+  <pre id="output">Waiting for action...</pre>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+    const output = document.getElementById("output");
+    const authStatus = document.getElementById("auth-status");
+    const todoList = document.getElementById("todo-list");
+
+    let token = localStorage.getItem("jwt_token") || "";
+
+    function updateStatus() {
+      authStatus.innerHTML = token
+        ? "<strong>Status:</strong> Logged in (token saved)"
+        : "<strong>Status:</strong> Not logged in";
+    }
+    updateStatus();
+
+    // 1. Register
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById("reg-name").value,
+        email: document.getElementById("reg-email").value,
+        password: document.getElementById("reg-password").value,
+      };
+      const res = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      output.textContent = `Status: ${res.status}\n` + JSON.stringify(data, null, 2);
+    });
+
+    // 2. Login
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        email: document.getElementById("login-email").value,
+        password: document.getElementById("login-password").value,
+      };
+      const res = await fetch(`${API}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      output.textContent = `Status: ${res.status}\n` + JSON.stringify(data, null, 2);
+
+      if (res.ok && data.token) {
+        token = data.token;
+        localStorage.setItem("jwt_token", token);
+        updateStatus();
+      }
+    });
+
+    // 3. Create Todo
+    document.getElementById("todo-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        title: document.getElementById("todo-title").value,
+        description: document.getElementById("todo-desc").value,
+      };
+      const res = await fetch(`${API}/todos`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      output.textContent = `Status: ${res.status}\n` + JSON.stringify(data, null, 2);
+    });
+
+    // 4. Load Todos
+    document.getElementById("load-todos").addEventListener("click", async () => {
+      const res = await fetch(`${API}/todos`, {
+        headers: { "Authorization": `Bearer ${token}` },
+      });
+      const data = await res.json();
+      output.textContent = `Status: ${res.status}\n` + JSON.stringify(data, null, 2);
+
+      todoList.innerHTML = "";
+      if (Array.isArray(data)) {
+        data.forEach((t) => {
+          const li = document.createElement("li");
+          li.textContent = `${t.title}: ${t.description || ""}`;
+          todoList.appendChild(li);
+        });
+      }
+    });
+  </script>
 </body>
 </html>
