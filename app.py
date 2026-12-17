@@ -1,16 +1,16 @@
 # Imports for API models, database access, validation, and framework dependencies.
 from typing import Annotated, List
-from database import engine, Base, get_db
+from database import engine, get_db
 import models, schemas, auth
-
+from auth import get_current_user
 
 from sqlalchemy.orm import Session
-from fastapi import FastAPI, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from fastapi import FastAPI, Depends, HTTPException, Query, Response, status
+
 
 
 # Create any database tables that do not already exist.
-Base.metadata.create_all(bind=engine)
+models.Base.metadata.create_all(bind=engine)
 
 # Initialize the FastAPI application.
 app = FastAPI()
@@ -19,16 +19,17 @@ app = FastAPI()
 app.include_router(auth.router)
 
 # Create a todo item
-@app.post("/todos")
-def create_item(todo: schemas.Item, db: Session = Depends(get_db)):
+@app.post("/todos", status_code=status.HTTP_201_CREATED)
+def create_item(todo: schemas.Item, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     new_todo = models.Todo(
         title = todo.title,
-        description=todo.description
+        description=todo.description,
+        owner_id=current_user.id
     )
     db.add(new_todo)
     db.commit()
     db.refresh(new_todo)
-    # TODO: if token invalid return 401 unuthorized message
+ 
     return {"id": new_todo.id, "title": new_todo.title, "description": new_todo.description}
 
 # Return a page of todo items using the requested page and limit values.
@@ -36,9 +37,11 @@ def create_item(todo: schemas.Item, db: Session = Depends(get_db)):
 def read_item(
     page: int = Query(1, ge=1), 
     limit: int = Query(10, ge=1), 
-    db: Session = Depends(get_db)):
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+    ):
     offset = (page - 1)* limit
-    todos = db.query(models.Todo).offset(offset).limit(limit).all()
+    todos = db.query(models.Todo).filter(models.Todo.owner_id == current_user.id).offset(offset).limit(limit).all()
     return todos
 
 # Update a todo's title and description.
@@ -46,9 +49,11 @@ def read_item(
 def update_item(
     item_id: int,
     todo: schemas.Item, 
-    db: Session = Depends(get_db)):
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
     # 1. Retrieve the existing todo from the database
-    db_todo = db.query(models.Todo).filter(models.Todo.id == item_id).first()
+    db_todo = db.query(models.Todo).filter(models.Todo.id == item_id, models.Todo.owner_id == current_user.id).first()
     
     # 2. Return a 404 error if the item doesn't exist
     if not db_todo:
@@ -68,8 +73,10 @@ def update_item(
 @app.delete("/todos/{item_id}", status_code=204)
 def delete_item(
     item_id: int, 
-    db: Session = Depends(get_db)):
-    db_todo = db.query(models.Todo).filter(models.Todo.id == item_id).first()
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    db_todo = db.query(models.Todo).filter(models.Todo.id == item_id, models.Todo.owner_id == current_user.id).first()
 
     if not db_todo:
             raise HTTPException(status_code=404, detail="Todo not found")
